@@ -12,7 +12,9 @@ import java.util.Objects;
 
 /**
  * Configuración de un tanque y cálculo de su referencia de consumo doméstico.
- * La referencia de consumo se basa en MVCS (2024) y los patrones horarios en SUNASS (2025).
+ * La Norma Técnica IS.010 del RNE, modificada por R.M. N.° 0107-2025-VIVIENDA,
+ * se cita como referencia normativa. El consumo base de 80 L/persona/día y el
+ * ajuste estacional son parámetros propios del modelo AquaAlerta, no dotaciones normativas.
  */
 @Document(collection = "tanques")
 public class Tanque {
@@ -111,7 +113,7 @@ public class Tanque {
 
     /**
      * Determina la temporada con el calendario local de Lima; verano cruza el cambio de año.
-     * El calendario estacional sigue la referencia de MVCS (2024) y SUNASS (2025).
+     * El calendario es una regla interna del modelo AquaAlerta y no una exigencia de la IS.010.
      */
     public Temporada obtenerTemporadaActual() {
         return determinarTemporada(LocalDate.now(ZONA_LIMA));
@@ -119,7 +121,7 @@ public class Tanque {
 
     /**
      * Clasifica verano entre el 21 de diciembre y el 20 de marzo, ambos inclusive.
-     * La ventana estacional está basada en las referencias de MVCS (2024) y SUNASS (2025).
+     * La ventana estacional es un parámetro propio del modelo AquaAlerta.
      */
     static Temporada determinarTemporada(LocalDate fecha) {
         MonthDay fechaLocal = MonthDay.from(Objects.requireNonNull(fecha, "fecha"));
@@ -129,7 +131,7 @@ public class Tanque {
     }
 
     /**
-     * Aplica 1,20 en verano y 1,0 el resto del año, según MVCS (2024) y SUNASS (2025).
+     * Aplica los factores estacionales propios del modelo AquaAlerta, no prescritos por IS.010.
      */
     public double obtenerFactorTemporada() {
         return obtenerTemporadaActual() == Temporada.VERANO
@@ -138,7 +140,8 @@ public class Tanque {
     }
 
     /**
-     * Calcula personas × 80 litros diarios × factor estacional, según MVCS (2024).
+     * Calcula personas × consumo base × factor estacional. Los 80 L/persona/día son
+     * un parámetro propio del modelo y no una dotación atribuida a la Norma Técnica IS.010.
      */
     public double calcularGastoDiarioReferencial() {
         return getNumeroPersonas() * CONSUMO_DIARIO_POR_PERSONA_LITROS

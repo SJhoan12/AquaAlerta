@@ -39,7 +39,7 @@
 <div class="stat-line"><span>Temporada detectada automáticamente</span><b th:text="${tanque.obtenerTemporadaActual() == T(com.aquaalerta.aquaalerta.Temporada).VERANO ? 'VERANO (+20%)' : 'NORMAL'}">NORMAL</b></div>
 </div>
 <span class="hint">Horarios pico: 06:00-09:00 · 12:00-14:30 · 19:00-22:00. En estas horas es normal gastar más agua por duchas y cocina, por lo que el sistema ajusta su tolerancia automáticamente.</span>
-<p class="hint reference-citation">Referencia extraída de: Norma Técnica I.S. 010 (MVCS, 2024) · Patrones horarios residenciales (SUNASS, 2025) · Umbrales adaptativos IoT (Rojas-Valverde &amp; Méndez-Soto, 2025).</p>
+<p class="hint reference-citation">Referencia extraída de: Norma Técnica I.S. 010 del RNE (R.M. N.° 0107-2025-VIVIENDA) · Umbrales adaptativos IoT (Rojas-Valverde &amp; Méndez-Soto, 2025).</p>
 </div>
 </div>
 <div class="card"><h3>Tanques registrados</h3><span class="hint" th:text="${#lists.size(tanques)} + ' en total'">0</span>

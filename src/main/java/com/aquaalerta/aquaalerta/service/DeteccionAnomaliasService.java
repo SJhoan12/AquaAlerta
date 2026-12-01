@@ -23,9 +23,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Combina reglas domésticas adaptativas con el aprendizaje histórico por franja.
- * Las referencias de consumo y horarios se documentan como MVCS (2024), Mazzoni et al. (2024),
- * SUNASS (2025) y Rojas-Valverde &amp; Méndez-Soto (2025).
+ * Combina reglas adaptativas propias del modelo AquaAlerta con el aprendizaje histórico por franja.
+ * La Norma Técnica IS.010 del RNE, modificada por R.M. N.° 0107-2025-VIVIENDA,
+ * es referencia normativa, pero no prescribe los umbrales de detección de este servicio.
  */
 @Service
 public class DeteccionAnomaliasService {
@@ -195,7 +195,7 @@ public class DeteccionAnomaliasService {
 
     /**
      * Activa vigilancia por consumo mínimo sin aplicar perfiles ni horarios.
-     * Umbrales de 1 cm/30 min y 1,5 cm/2 min, según Rojas-Valverde &amp; Méndez-Soto (2025).
+     * Los umbrales de vigilancia son parámetros propios del modelo, no valores establecidos por IS.010.
      */
     private CandidatoAnomalia evaluarModoVigilancia(List<LecturaNivel> lecturas,
                                                      LocalDateTime ts) {
@@ -227,7 +227,7 @@ public class DeteccionAnomaliasService {
 
     /**
      * Aplica umbrales domésticos de 30 minutos y exige descenso activo
-     * conforme a SUNASS (2025) y Rojas-Valverde &amp; Méndez-Soto (2025).
+     * con reglas adaptativas propias del modelo AquaAlerta, no prescritas por IS.010.
      */
     private CandidatoAnomalia evaluarFugaLentaAdaptativa(Tanque tanque,
                                                           List<LecturaNivel> lecturas,
@@ -251,7 +251,8 @@ public class DeteccionAnomaliasService {
 
     /**
      * Calcula número de personas × multiplicador horario × factor estacional,
-     * según SUNASS (2025) y Rojas-Valverde &amp; Méndez-Soto (2025).
+     * usando parámetros propios del modelo AquaAlerta. La Norma Técnica IS.010 del RNE,
+     * modificada por R.M. N.° 0107-2025-VIVIENDA, no establece estos umbrales adaptativos.
      */
     private double calcularUmbralFugaLentaCm(Tanque tanque, LocalTime hora) {
         if (esHorarioMadrugada(hora)) {

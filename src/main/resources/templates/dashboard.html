@@ -32,21 +32,6 @@
 <div th:if="${sel != null and #lists.isEmpty(ultimas)}" class="empty">
 <h3 th:text="${sel.nombre}">Tanque</h3>
 <p>Este tanque todavía no tiene lecturas. Selecciona otro tanque o espera a que el sensor envíe datos.</p>
-<div class="vigilance-empty-action">
-<div class="vigilance-quick-action">
-<div class="vigilance-quick-copy">
-<h3>Modo Vigilancia (Casa Vacía)</h3>
-<span class="hint">Actívalo al salir, te avisará si detecta una caída de agua cuando no haya nadie en casa.</span>
-</div>
-<form th:action="@{'/tanques/' + ${sel.tanqueId} + '/modo-vigilancia/toggle'}" method="post">
-<input type="hidden" name="_csrf" th:value="${session.csrfToken}">
-<input type="hidden" name="origen" value="dashboard">
-<button type="submit" class="btn btn-sm vigilancia-toggle"
-        th:classappend="${sel.modoVigilancia} ? ' vigilancia-activa' : ' vigilancia-inactiva'"
-        th:text="${sel.modoVigilancia} ? 'Vigilancia activada' : 'Vigilancia desactivada'">Vigilancia desactivada</button>
-</form>
-</div>
-</div>
 </div>
 <div th:if="${sel != null and !#lists.isEmpty(ultimas)}">
 <div class="dashboard-columns">
