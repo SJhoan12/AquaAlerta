@@ -6,6 +6,8 @@ import com.aquaalerta.aquaalerta.repository.AlertaRepository;
 import com.aquaalerta.aquaalerta.repository.LecturaNivelRepository;
 import com.aquaalerta.aquaalerta.repository.TanqueRepository;
 import com.aquaalerta.aquaalerta.service.ReporteLecturasExcelService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,6 +27,8 @@ import java.io.IOException;
 @Controller
 @RequestMapping("/historial")
 public class HistorialController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(HistorialController.class);
 
     private final LecturaNivelRepository lecturaNivelRepository;
     private final AlertaRepository alertaRepository;
@@ -83,8 +87,15 @@ public class HistorialController {
                                                 @RequestParam(required = false) LocalDate hasta)
             throws IOException {
         validarRangoFechas(desde, hasta);
-        byte[] archivo = reporteLecturasExcelService.generar(
-                buscarLecturas(tanqueId, desde, hasta));
+        byte[] archivo;
+        try {
+            archivo = reporteLecturasExcelService.generar(
+                    buscarLecturas(tanqueId, desde, hasta));
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.error("Error al generar exportación Excel tanqueId={} desde={} hasta={} tipoError={}",
+                    tanqueId, desde, hasta, exception.getClass().getSimpleName());
+            throw exception;
+        }
         String nombreArchivo = "AquaAlerta_historial.xlsx";
 
         return ResponseEntity.ok()

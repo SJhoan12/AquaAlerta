@@ -5,6 +5,8 @@ import com.aquaalerta.aquaalerta.repository.UsuarioRepository;
 import com.aquaalerta.aquaalerta.service.TotpSecretEncryptionService;
 import com.aquaalerta.aquaalerta.service.TotpService;
 import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,8 @@ import java.util.UUID;
 @Controller
 @RequestMapping("/mfa")
 public class MfaController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(MfaController.class);
 
     private static final String PENDING_USER_ID = "mfaPendingUserId";
     private static final String PENDING_SECRET = "mfaPendingTotpSecret";
@@ -63,6 +67,7 @@ public class MfaController {
             return "redirect:/mfa/setup";
         }
         if (!codigoValidoYNoReutilizado(secreto, codigo, usuario.get())) {
+            LOGGER.warn("Código TOTP inválido o reutilizado usuarioId={}", usuario.get().getId());
             if (registrarIntentoFallido(session)) {
                 return "redirect:/login?mfa=expired";
             }
@@ -116,6 +121,7 @@ public class MfaController {
             return "mfa-verify";
         }
         if (!codigoValidoYNoReutilizado(secreto, codigo, cuenta)) {
+            LOGGER.warn("Código TOTP inválido o reutilizado usuarioId={}", cuenta.getId());
             if (registrarIntentoFallido(session)) {
                 return "redirect:/login?mfa=expired";
             }
@@ -181,6 +187,8 @@ public class MfaController {
         session.setAttribute("usuario", usuario.getUsername());
         session.setAttribute("rol", "ADMIN".equals(usuario.getRol()) ? "ADMIN" : "USER");
         session.setAttribute(CSRF_TOKEN, UUID.randomUUID().toString());
+        LOGGER.info("Inicio de sesión exitoso usuarioId={} rol={}",
+                usuario.getId(), session.getAttribute("rol"));
     }
 
     private String terminarSesionPendiente(HttpSession session) {

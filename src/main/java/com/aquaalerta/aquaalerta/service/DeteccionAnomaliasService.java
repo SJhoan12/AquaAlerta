@@ -7,6 +7,8 @@ import com.aquaalerta.aquaalerta.Tanque;
 import com.aquaalerta.aquaalerta.repository.AlertaRepository;
 import com.aquaalerta.aquaalerta.repository.LecturaNivelRepository;
 import com.aquaalerta.aquaalerta.repository.PatronConsumoRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -29,6 +31,8 @@ import java.util.Optional;
  */
 @Service
 public class DeteccionAnomaliasService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(DeteccionAnomaliasService.class);
 
     private static final ZoneId ZONA_LIMA = ZoneId.of("America/Lima");
     private static final int VENTANA_MINUTOS = 4;
@@ -497,6 +501,8 @@ public class DeteccionAnomaliasService {
                     + "% de la altura por minuto).";
             alertaRepo.save(nueva(tanque.getId(), "INFORMATIVO", descripcion,
                     desviacion, margen, ts, "PATRON_INFORMATIVO", "%"));
+            LOGGER.info("Alerta generada tanqueId={} tipo=INFORMATIVO regla=PATRON_INFORMATIVO umbral={}%",
+                    tanque.getId(), margen);
         }
     }
 
@@ -529,6 +535,9 @@ public class DeteccionAnomaliasService {
                     candidato.descripcion(), candidato.desviacionPorcentaje(),
                     candidato.umbralAplicado(), ts, candidato.reglaId(),
                     candidato.unidadMedida()));
+            LOGGER.info("Alerta generada tanqueId={} tipo=ANOMALIA_CONSUMO regla={} umbral={} {}",
+                    tanque.getId(), candidato.reglaId(), candidato.umbralAplicado(),
+                    candidato.unidadMedida());
         }
     }
 

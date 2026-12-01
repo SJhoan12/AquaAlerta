@@ -7,6 +7,9 @@ import com.aquaalerta.aquaalerta.repository.TanqueRepository;
 import com.aquaalerta.aquaalerta.service.CalculoVolumenService;
 import com.aquaalerta.aquaalerta.service.DeteccionAnomaliasService;
 import com.aquaalerta.aquaalerta.service.ProcesamientoMuestrasService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +25,8 @@ import java.util.List;
 
 @RestController
 public class LecturaController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(LecturaController.class);
 
     private final TanqueRepository tanqueRepository;
     private final LecturaNivelRepository lecturaNivelRepository;
@@ -97,12 +102,14 @@ public class LecturaController {
             @RequestHeader(name = "X-API-Key", required = false) String providedApiKey,
             @RequestBody LecturaRequest request) {
         if (sensorApiKey.isBlank()) {
+            LOGGER.warn("Lectura rechazada: la autenticación del sensor no está configurada");
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body("La autenticación del sensor no está configurada.");
         }
         if (providedApiKey == null || !MessageDigest.isEqual(
                 sensorApiKey.getBytes(StandardCharsets.UTF_8),
                 providedApiKey.getBytes(StandardCharsets.UTF_8))) {
+            LOGGER.warn("Lectura rechazada por X-API-Key ausente o inválida");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body("Clave de sensor ausente o inválida.");
         }
@@ -110,43 +117,57 @@ public class LecturaController {
             return ResponseEntity.badRequest().body("Debe especificar tanqueId.");
         }
 
-        Tanque tanque = tanqueRepository.findById(request.getTanqueId()).orElse(null);
-        if (tanque == null) {
-            return new ResponseEntity<>("Tanque no encontrado con id: " + request.getTanqueId(), HttpStatus.NOT_FOUND);
-        }
-
-        double distanciaReferenciaLleno = tanque.getDistanciaLlenoCm() == null
-                ? 0.0
-                : tanque.getDistanciaLlenoCm();
-        double distanciaMaxima = tanque.getAlturaMaxCm() + distanciaReferenciaLleno;
-        ProcesamientoMuestrasService.ResultadoMuestras resultado;
         try {
-            resultado = procesamientoMuestrasService.procesar(
-                    request.getDistanciasCm(), request.getDistanciaCm(), distanciaMaxima);
-        } catch (IllegalArgumentException exception) {
-            return ResponseEntity.badRequest().body(exception.getMessage());
+            Tanque tanque = tanqueRepository.findById(request.getTanqueId()).orElse(null);
+            if (tanque == null) {
+                return new ResponseEntity<>("Tanque no encontrado con id: " + request.getTanqueId(),
+                        HttpStatus.NOT_FOUND);
+            }
+
+            double distanciaReferenciaLleno = tanque.getDistanciaLlenoCm() == null
+                    ? 0.0
+                    : tanque.getDistanciaLlenoCm();
+            double distanciaMaxima = tanque.getAlturaMaxCm() + distanciaReferenciaLleno;
+            ProcesamientoMuestrasService.ResultadoMuestras resultado;
+            try {
+                resultado = procesamientoMuestrasService.procesar(
+                        request.getDistanciasCm(), request.getDistanciaCm(), distanciaMaxima);
+            } catch (IllegalArgumentException exception) {
+                return ResponseEntity.badRequest().body(exception.getMessage());
+            }
+            if (resultado.tieneMuestrasAtipicas()) {
+                LOGGER.warn("Lectura contiene muestras atípicas tanqueId={} sensorId={}",
+                        request.getTanqueId(), request.getSensorId());
+            }
+
+            double nivelCm = calculoVolumenService.calcularNivelCm(
+                    resultado.distanciaMedianaCm(), distanciaReferenciaLleno, tanque.getAlturaMaxCm());
+            double volumenLitros = calculoVolumenService.calcularVolumenLitros(
+                    nivelCm, tanque.getAlturaMaxCm(), tanque.getVolumenMax());
+
+            LecturaNivel lectura = new LecturaNivel();
+            lectura.setTanqueId(request.getTanqueId());
+            lectura.setSensorId(request.getSensorId());
+            lectura.setDistanciaCm(resultado.distanciaMedianaCm());
+            lectura.setDistanciasOriginalesCm(resultado.distanciasOriginalesCm());
+            lectura.setTieneMuestrasAtipicas(resultado.tieneMuestrasAtipicas());
+            lectura.setNivelCm(nivelCm);
+            lectura.setVolumenLitros(volumenLitros);
+            lectura.setCalibrada(tanque.getDistanciaLlenoCm() != null);
+            lectura.setTimestamp(request.getTimestamp() != null ? request.getTimestamp() : LocalDateTime.now());
+            lectura.setEsAnomalia(false);
+
+            LecturaNivel guardada = lecturaNivelRepository.save(lectura);
+            deteccionService.evaluar(tanque, guardada);
+            LecturaNivel final_ = lecturaNivelRepository.findById(guardada.getId()).orElse(guardada);
+            LOGGER.info("Lectura recibida tanqueId={} nivelCm={} volumenLitros={} esAnomalia={}",
+                    final_.getTanqueId(), final_.getNivelCm(), final_.getVolumenLitros(),
+                    final_.isEsAnomalia());
+            return new ResponseEntity<>(final_, HttpStatus.CREATED);
+        } catch (DataAccessException exception) {
+            LOGGER.error("Error de acceso a MongoDB al procesar lectura tanqueId={} tipoError={}",
+                    request.getTanqueId(), exception.getClass().getSimpleName());
+            throw exception;
         }
-
-        double nivelCm = calculoVolumenService.calcularNivelCm(
-                resultado.distanciaMedianaCm(), distanciaReferenciaLleno, tanque.getAlturaMaxCm());
-        double volumenLitros = calculoVolumenService.calcularVolumenLitros(
-                nivelCm, tanque.getAlturaMaxCm(), tanque.getVolumenMax());
-
-        LecturaNivel lectura = new LecturaNivel();
-        lectura.setTanqueId(request.getTanqueId());
-        lectura.setSensorId(request.getSensorId());
-        lectura.setDistanciaCm(resultado.distanciaMedianaCm());
-        lectura.setDistanciasOriginalesCm(resultado.distanciasOriginalesCm());
-        lectura.setTieneMuestrasAtipicas(resultado.tieneMuestrasAtipicas());
-        lectura.setNivelCm(nivelCm);
-        lectura.setVolumenLitros(volumenLitros);
-        lectura.setCalibrada(tanque.getDistanciaLlenoCm() != null);
-        lectura.setTimestamp(request.getTimestamp() != null ? request.getTimestamp() : LocalDateTime.now());
-        lectura.setEsAnomalia(false);
-
-        LecturaNivel guardada = lecturaNivelRepository.save(lectura);
-        deteccionService.evaluar(tanque, guardada);
-        LecturaNivel final_ = lecturaNivelRepository.findById(guardada.getId()).orElse(guardada);
-        return new ResponseEntity<>(final_, HttpStatus.CREATED);
     }
 }

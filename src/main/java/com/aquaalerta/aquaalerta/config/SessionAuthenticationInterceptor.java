@@ -74,6 +74,10 @@ public class SessionAuthenticationInterceptor implements HandlerInterceptor {
     private boolean isPublicPath(String path) {
         return path.equals("/login")
                 || path.equals("/registro")
+                || path.equals("/actuator/health")
+                || path.equals("/actuator/info")
+                || path.equals("/actuator/metrics")
+                || path.startsWith("/actuator/metrics/")
                 || path.equals("/style.css")
                 || path.equals("/theme.css")
                 || path.equals("/theme.js")

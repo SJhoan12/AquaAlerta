@@ -170,4 +170,14 @@ class SessionAuthenticationInterceptorTests {
             assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), new Object()), path);
         }
     }
+
+    @Test
+    void permitsActuatorHealthAndMetricsGetRequestsWithoutSessionOrCsrf() throws Exception {
+        for (String path : new String[]{
+                "/actuator/health", "/actuator/metrics", "/actuator/metrics/jvm.memory.used"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+
+            assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), new Object()), path);
+        }
+    }
 }
