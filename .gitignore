@@ -40,3 +40,4 @@ esp32/AquaAlertaESP32/wifi_config.h
 .env
 .env.*
 !.env.example
+
