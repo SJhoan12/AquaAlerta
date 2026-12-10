@@ -55,8 +55,8 @@ public class DeteccionAnomaliasService {
     private static final int MIN_LECTURAS_POR_BLOQUE = 5;
     private static final int VENTANA_FUGA_LENTA_MINUTOS = 30;
     private static final int VENTANA_VIGILANCIA_RAPIDA_MINUTOS = 2;
-    private static final double UMBRAL_VIGILANCIA_LENTO_CM = 1.0;
-    private static final double UMBRAL_VIGILANCIA_RAPIDO_CM = 1.5;
+    private static final double UMBRAL_VIGILANCIA_LENTO_CM = 0.5;
+    private static final double UMBRAL_VIGILANCIA_RAPIDO_CM = 0.5;
     private static final double UMBRAL_MADRUGADA_CM = 1.5;
     private static final double MULTIPLICADOR_UMBRAL_HORARIO_PICO = 2.0;
     private static final double MULTIPLICADOR_UMBRAL_HORARIO_REGULAR = 1.2;
@@ -103,6 +103,11 @@ public class DeteccionAnomaliasService {
                 : guardada.getTimestamp();
         if (guardada.getTimestamp() == null) {
             guardada.setTimestamp(ts);
+        }
+        LocalDateTime modoVigilanciaActivadoDesde = tanque.getModoVigilanciaActivadoDesde();
+        if (tanque.isModoVigilancia() && modoVigilanciaActivadoDesde != null
+                && ts.isBefore(modoVigilanciaActivadoDesde)) {
+            return;
         }
 
         List<LecturaNivel> lecturas = lecturaRepo
@@ -186,7 +191,7 @@ public class DeteccionAnomaliasService {
         List<LecturaNivel> validas = lecturasValidas(
                 lecturas, actual, ts, tanque.getReferenciaLlenoActualizada());
         if (tanque.isModoVigilancia()) {
-            return evaluarModoVigilancia(validas, ts);
+            return evaluarModoVigilancia(tanque, validas, ts);
         }
 
         CandidatoAnomalia caidaBrusca = evaluarCaidaBrusca(
@@ -201,10 +206,21 @@ public class DeteccionAnomaliasService {
      * Activa vigilancia por consumo mínimo sin aplicar perfiles ni horarios.
      * Los umbrales de vigilancia son parámetros propios del modelo, no valores establecidos por IS.010.
      */
-    private CandidatoAnomalia evaluarModoVigilancia(List<LecturaNivel> lecturas,
+    private CandidatoAnomalia evaluarModoVigilancia(Tanque tanque,
+                                                     List<LecturaNivel> lecturas,
                                                      LocalDateTime ts) {
+        LocalDateTime activadoDesde = tanque.getModoVigilanciaActivadoDesde();
+        List<LecturaNivel> posterioresALaActivacion = activadoDesde == null
+                ? lecturas
+                : lecturas.stream()
+                        .filter(lectura -> !lectura.getTimestamp().isBefore(activadoDesde))
+                        .toList();
+        if (posterioresALaActivacion.size() < 2) {
+            return null;
+        }
+
         Optional<Double> caidaRapida = calcularCaidaEnVentana(
-                lecturas, ts, VENTANA_VIGILANCIA_RAPIDA_MINUTOS);
+                posterioresALaActivacion, ts, VENTANA_VIGILANCIA_RAPIDA_MINUTOS);
         if (caidaRapida.isPresent() && caidaRapida.get() >= UMBRAL_VIGILANCIA_RAPIDO_CM) {
             return new CandidatoAnomalia(
                     "MODO_VIGILANCIA_RAPIDO",
@@ -216,7 +232,7 @@ public class DeteccionAnomaliasService {
         }
 
         Optional<Double> caidaLenta = calcularCaidaEnVentana(
-                lecturas, ts, VENTANA_FUGA_LENTA_MINUTOS);
+                posterioresALaActivacion, ts, VENTANA_FUGA_LENTA_MINUTOS);
         if (caidaLenta.isPresent() && caidaLenta.get() >= UMBRAL_VIGILANCIA_LENTO_CM) {
             return new CandidatoAnomalia(
                     "MODO_VIGILANCIA_LENTO",

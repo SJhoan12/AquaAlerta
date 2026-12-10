@@ -39,6 +39,7 @@ public class Tanque {
     private LocalDateTime referenciaLlenoActualizada;
     private Integer numeroPersonas = NUMERO_PERSONAS_POR_DEFECTO;
     private Boolean modoVigilancia = false;
+    private LocalDateTime modoVigilanciaActivadoDesde;
     private double umbralMinimo = 5;
     private double margenInformativoPct = 20;
     private double umbralAnomaliaPct = 50;
@@ -109,6 +110,14 @@ public class Tanque {
 
     public void setModoVigilancia(Boolean modoVigilancia) {
         this.modoVigilancia = modoVigilancia;
+    }
+
+    public LocalDateTime getModoVigilanciaActivadoDesde() {
+        return modoVigilanciaActivadoDesde;
+    }
+
+    public void setModoVigilanciaActivadoDesde(LocalDateTime modoVigilanciaActivadoDesde) {
+        this.modoVigilanciaActivadoDesde = modoVigilanciaActivadoDesde;
     }
 
     /**

@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Configuración - AquaAlerta</title><link rel="stylesheet" th:href="@{/style.css(v=9)}">
+<title>Configuración - AquaAlerta</title><link rel="stylesheet" th:href="@{/style.css(v=15)}">
 <link rel="stylesheet" th:href="@{/theme.css(v=1)}"><script th:src="@{/theme.js(v=1)}"></script>
 </head>
 <body><div class="layout">
@@ -11,41 +11,80 @@
 <div class="topbar"><div><div class="page-title">Configuración del tanque</div><div class="page-sub">Medidas y avisos de tu tanque.</div></div></div>
 <div class="flash-message flash-success" th:if="${mensajeTanque != null}" th:text="${mensajeTanque}"></div>
 <div class="flash-message flash-error" th:if="${errorTanque != null}" th:text="${errorTanque}"></div>
-<div class="grid grid-2">
+<div class="grid grid-2 tank-layout">
 <div class="grid">
-<div class="card">
-<h3>Tanque</h3><span class="hint">Ingresa la altura del tanque indicada por el fabricante y su capacidad total.</span>
-<form th:action="@{/tanques/guardar}" th:object="${tanque}" method="post" style="margin-top:12px">
+<form th:action="@{/tanques/guardar}" th:object="${tanque}" method="post" class="tank-config-form">
 <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
 <input type="hidden" th:field="*{id}">
-<div class="field"><label>Nombre</label><input class="input" th:field="*{nombre}" required placeholder="Nombre para identificar el tanque"></div>
-<div class="row-2"><div class="field"><label>Altura del tanque (cm)</label><input class="input" type="number" min="0.01" step="0.01" th:field="*{alturaMaxCm}" required placeholder="Altura en centímetros"></div>
-<div class="field"><label>Capacidad total (litros)</label><input class="input" type="number" min="0.01" step="0.01" th:field="*{volumenMax}" required placeholder="Capacidad en litros"></div></div>
-<div class="field"><label>¿Cuántas personas en casa consumen más agua del tanque?</label><input class="input" id="numeroPersonas" type="number" min="1" max="30" th:field="*{numeroPersonas}" required oninput="actualizarGastoReferencial()"></div>
-<span class="hint">Al registrar el tanque lleno, AquaAlerta guardará la distancia entre el sensor y el agua. El volumen mostrado es aproximado.</span>
-<details style="margin-top:12px">
-<summary class="hint">Ajustes avanzados</summary>
-<div class="field"><label>Umbral mínimo (cm)</label><input class="input" type="number" step="0.01" th:field="*{umbralMinimo}"><span class="hint">Nivel de agua por debajo del cual el tanque se marca como bajo.</span></div>
-<div class="row-2"><div class="field"><label>Margen informativo (%)</label><input class="input" type="number" step="0.01" th:field="*{margenInformativoPct}"><span class="hint">Aumento sobre el consumo habitual que genera un aviso informativo.</span></div>
-<div class="field"><label>Umbral de anomalía (%)</label><input class="input" type="number" step="0.01" th:field="*{umbralAnomaliaPct}"><span class="hint">Aumento sobre el consumo habitual que se considera anómalo.</span></div></div>
-<span class="hint">Se evalúan el número de personas, el horario local de Lima y la temporada automática. Las lecturas atípicas se filtran y cada alerta se confirma en dos evaluaciones seguidas.</span>
+<div class="card tank-preview" aria-live="polite">
+<div class="tank-preview-heading">
+<div><h3>Configura tu tanque</h3><span class="hint">Completa las medidas para personalizar la vista.</span></div>
+</div>
+<div class="tank-hero">
+<div class="tank-hero-visual">
+<svg class="elevated-tank elevated-tank-preview" width="185" height="196" viewBox="0 0 175 185" role="img" aria-labelledby="previewTankTitle previewTankDescription">
+<title id="previewTankTitle">Vista previa del tanque elevado</title>
+<desc id="previewTankDescription">Tinaco elevado con nivel de agua ilustrativo y marcas de altura.</desc>
+<defs>
+<linearGradient id="previewWaterGradient" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#2563eb"></stop><stop offset=".5" stop-color="#60a5fa"></stop><stop offset="1" stop-color="#1d4ed8"></stop></linearGradient>
+<linearGradient id="previewTankShine" x1="0" x2="1"><stop offset="0" stop-color="#0f172a" stop-opacity=".2"></stop><stop offset=".24" stop-color="#fff" stop-opacity=".22"></stop><stop offset=".52" stop-color="#fff" stop-opacity=".03"></stop><stop offset="1" stop-color="#0f172a" stop-opacity=".28"></stop></linearGradient>
+<clipPath id="previewTankClip"><path d="M31 51 Q31 45 42 42 L54 32 H96 L108 42 Q119 45 119 51 V143 Q119 151 111 155 H39 Q31 151 31 143 Z"></path></clipPath>
+</defs>
+<g id="previewTankWater" class="tank-water tank-preview-water">
+<rect id="previewTankWaterFill" x="31" y="80" width="88" height="75" fill="url(#previewWaterGradient)" clip-path="url(#previewTankClip)"></rect>
+<path id="previewTankWave" d="M31 80 Q53 76 75 80 Q97 84 119 80 V155 H31 Z" fill="url(#previewWaterGradient)" clip-path="url(#previewTankClip)"></path>
+</g>
+<path class="tank-body" d="M31 51 Q31 45 42 42 L54 32 H96 L108 42 Q119 45 119 51 V143 Q119 151 111 155 H39 Q31 151 31 143 Z"></path>
+<path class="tank-rib" d="M32 73 Q75 77 118 73 M32 96 Q75 100 118 96 M32 119 Q75 123 118 119"></path>
+<path class="tank-side-shadow" d="M108 45 Q118 49 118 57 V143 Q118 150 110 154"></path>
+<path class="tank-shine" d="M41 55 Q41 50 48 48 L58 38 H62 V148 H45 Q36 143 36 137 V57 Z" fill="url(#previewTankShine)"></path>
+<rect class="tank-neck" x="54" y="23" width="42" height="11" rx="2"></rect>
+<path class="tank-neck-rib" d="M56 26 H94 M56 30 H94"></path>
+<rect class="tank-cap" x="50" y="15" width="50" height="9" rx="2"></rect>
+<path class="tank-cap-detail" d="M54 17 H96 M57 20 H93 M60 14 V16 M90 14 V16"></path>
+<path class="tank-ruler" d="M127 50 V155 M127 51 H133 M127 102 H132 M127 154 H133"></path>
+<text class="tank-scale" x="138" y="55" font-size="13" font-weight="700">100%</text><text class="tank-scale" x="138" y="107" font-size="13" font-weight="700">50%</text><text class="tank-scale" x="138" y="159" font-size="13" font-weight="700">0%</text>
+</svg>
+<div class="tank-equivalence-badge">Equivalencia: <strong id="tankPreviewRatio">— L / cm</strong></div>
+</div>
+<div class="tank-edit-fields">
+<div class="field tank-field"><label>Nombre del tanque</label><input class="input tank-edit-input" th:field="*{nombre}" required placeholder="Nombre para identificar el tanque" oninput="actualizarVistaTanque()"><span class="hint">Ej. tanque01 o Tanque techo</span></div>
+<div class="row-2 tank-measure-fields">
+<div class="field tank-field"><label>Altura útil</label><div class="input-with-suffix"><input class="input tank-edit-input" type="number" min="0.01" step="0.01" th:field="*{alturaMaxCm}" required placeholder="Altura" oninput="actualizarVistaTanque()"><span>cm</span></div><span class="hint">Del fondo al nivel lleno (ej. 103 cm)</span></div>
+<div class="field tank-field"><label>Capacidad total</label><div class="input-with-suffix"><input class="input tank-edit-input" type="number" min="0.01" step="0.01" th:field="*{volumenMax}" required placeholder="Capacidad" oninput="actualizarVistaTanque()"><span>L</span></div><span class="hint">Litros del fabricante (ej. 600 L)</span></div>
+</div>
+<div class="field tank-field"><label>Personas en casa</label><div class="input-with-suffix"><input class="input tank-edit-input" id="numeroPersonas" type="number" min="1" max="30" th:field="*{numeroPersonas}" required oninput="actualizarGastoReferencial()"><span>personas</span></div><span class="hint">Cuántos usan agua de este tanque al día</span></div>
+<details class="tank-advanced">
+<summary class="hint">Ajustes avanzados (opcional)</summary>
+<div class="field"><label>Umbral mínimo (cm)</label><input class="input" type="number" step="0.01" th:field="*{umbralMinimo}"><span class="hint">Te avisa cuando el agua baje de esta altura (ej. 5 cm).</span></div>
+<div class="row-2"><div class="field"><label>Margen informativo (%)</label><input class="input" type="number" step="0.01" th:field="*{margenInformativoPct}"><span class="hint">Aviso preventivo si gastas un poco más de lo normal (ej. 5%).</span></div>
+<div class="field"><label>Umbral de anomalía (%)</label><input class="input" type="number" step="0.01" th:field="*{umbralAnomaliaPct}"><span class="hint">Alerta de posible fuga si el gasto sube mucho (ej. 10%).</span></div></div>
 </details>
-<button class="btn btn-primary">Guardar tanque</button></form>
+<button class="btn btn-primary">Guardar tanque</button>
 </div>
-<div class="card tank-resumen" th:if="${tanque != null}">
-<h4>Referencia residencial</h4>
-<div class="stat-list">
+</div>
+</div>
+</form>
+<div class="card tank-resumen tank-reference" th:if="${tanque != null}">
+<h4>Referencia estimada</h4>
+<div class="stat-list tank-reference-stat-list">
 <div class="stat-line"><span>Gasto diario referencial</span><b id="gastoDiario" th:attr="data-factor=${tanque.obtenerFactorTemporada()}" th:text="${#numbers.formatDecimal(tanque.calcularGastoDiarioReferencial(), 1, 0)} + ' L/día'">250 L/día</b></div>
-<div class="stat-line"><span>Temporada detectada automáticamente</span><b th:text="${tanque.obtenerTemporadaActual() == T(com.aquaalerta.aquaalerta.Temporada).VERANO ? 'VERANO (+20%)' : 'NORMAL'}">NORMAL</b></div>
+<div class="stat-line"><span>Temporada actual</span><b th:text="${tanque.obtenerTemporadaActual() == T(com.aquaalerta.aquaalerta.Temporada).VERANO ? 'VERANO +20%' : 'NORMAL'}">NORMAL</b></div>
 </div>
-<span class="hint">Horarios pico: 06:00-09:00 · 12:00-14:30 · 19:00-22:00. En estas horas es normal gastar más agua por duchas y cocina, por lo que el sistema ajusta su tolerancia automáticamente.</span>
-<p class="hint reference-citation">Referencia extraída de: Norma Técnica I.S. 010 del RNE (R.M. N.° 0107-2025-VIVIENDA) · Umbrales adaptativos IoT (Rojas-Valverde &amp; Méndez-Soto, 2025).</p>
+<p class="hint">Calculado con 80 L por persona al día según el clima actual.</p>
 </div>
 </div>
-<div class="card"><h3>Tanques registrados</h3><span class="hint" th:text="${#lists.size(tanques)} + ' en total'">0</span>
+<div class="card tank-registered"><h3>Tanques registrados</h3><span class="hint" th:text="${#lists.size(tanques)} + ' en total'">0</span>
 <div th:if="${#lists.isEmpty(tanques)}" class="empty" style="margin-top:12px;padding:28px"><p>Todavía no hay tanques.</p></div>
 <div class="tank-entry" th:each="t : ${tanques}">
-<div class="tank-item"><div class="tank-info"><div class="t-name" th:text="${t.nombre}">Tanque</div><div class="t-meta"><span th:text="${t.alturaMaxCm}">0</span> cm · <span th:text="${#numbers.formatDecimal(t.volumenMax,1,0)}">0</span> L</div>
+<div class="tank-item"><div class="tank-info"><div class="tank-name-line">
+<svg class="tank-mini-icon" th:classappend="${t.distanciaLlenoCm != null ? ' tank-mini-calibrated' : ' tank-mini-uncalibrated'}" viewBox="0 0 175 185" aria-hidden="true">
+<path class="mini-body" d="M31 51 Q31 45 42 42 L54 32 H96 L108 42 Q119 45 119 51 V143 Q119 151 111 155 H39 Q31 151 31 143 Z"></path>
+<path class="mini-rib" d="M32 73 Q75 77 118 73 M32 96 Q75 100 118 96 M32 119 Q75 123 118 119"></path>
+<path class="mini-neck" d="M54 34 V23 H96 V34 Z"></path>
+<rect class="mini-cap" x="50" y="15" width="50" height="9" rx="2"></rect>
+<path class="mini-cap-detail" d="M54 17 H96 M57 20 H93"></path>
+</svg><div class="t-name" th:text="${t.nombre}">Tanque</div></div><div class="t-meta"><span th:text="${t.alturaMaxCm}">0</span> cm · <span th:text="${#numbers.formatDecimal(t.volumenMax,1,0)}">0</span> L</div>
 <div class="hint" th:text="${t.distanciaLlenoCm != null ? 'Tanque lleno registrado' : 'Tanque lleno sin registrar'}">Estado de referencia</div></div>
 <div class="tank-actions">
 <form th:action="@{'/tanques/' + ${t.id} + '/registrar-lleno'}" method="post">
@@ -59,13 +98,13 @@
 <button class="btn btn-danger-soft btn-sm" type="submit">Eliminar</button>
 </form></div></div>
 <div class="tank-vigilancia-action">
-<span class="hint" th:text="${t.modoVigilancia} ? 'Casa vacía protegida: cualquier consumo mínimo activará una alerta.' : 'Úsalo cuando salgas y no quede nadie en casa; te avisará si baja aunque sea 1 cm de agua.'">Información del modo vigilancia</span>
+<span class="hint" th:text="${t.modoVigilancia} ? 'Vigilancia activada: te avisará si baja desde 0.5 cm (~3 L) de agua cuando no haya nadie en casa.' : 'Actívala: te avisará si baja desde 0.5 cm (~3 L) de agua cuando no haya nadie en casa.'">Información del modo vigilancia</span>
 <form th:action="@{'/tanques/' + ${t.id} + '/modo-vigilancia/toggle'}" method="post">
 <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
 <input type="hidden" name="origen" value="tanques">
 <button type="submit" class="btn vigilancia-toggle btn-sm"
         th:classappend="${t.modoVigilancia} ? ' btn-danger-soft activo' : ' btn-primary inactivo'"
-        th:text="${t.modoVigilancia} ? 'Desactivar Modo Vigilancia (ACTIVO)' : 'Activar Modo Vigilancia'">Activar Modo Vigilancia</button>
+        th:text="${t.modoVigilancia} ? 'Desactivar Vigilancia' : 'Activar Modo Vigilancia'">Activar Modo Vigilancia</button>
 </form>
 </div>
 </div>
@@ -73,6 +112,26 @@
 <script th:inline="javascript">
 const CONSUMO_DIARIO_POR_PERSONA_LITROS = 80;
 const FACTOR_TEMPORADA_NORMAL = 1;
+
+function actualizarVistaTanque() {
+  const altura = document.querySelector('[name="alturaMaxCm"]');
+  const capacidad = document.querySelector('[name="volumenMax"]');
+  const equivalenciaVista = document.getElementById('tankPreviewRatio');
+  if (!altura || !capacidad || !equivalenciaVista) return;
+
+  const alturaCm = Number.parseFloat(altura.value);
+  const capacidadLitros = Number.parseFloat(capacidad.value);
+  equivalenciaVista.textContent = Number.isFinite(alturaCm) && alturaCm > 0
+      && Number.isFinite(capacidadLitros) && capacidadLitros > 0
+    ? (capacidadLitros / alturaCm).toLocaleString('es-PE', { maximumFractionDigits: 1 }) + ' L / cm'
+    : '— L / cm';
+  const agua = document.getElementById('previewTankWater');
+  if (agua) {
+    agua.classList.remove('tank-water-feedback');
+    void agua.getBoundingClientRect();
+    agua.classList.add('tank-water-feedback');
+  }
+}
 
 function actualizarGastoReferencial() {
   const numeroPersonas = document.getElementById('numeroPersonas');
@@ -88,5 +147,6 @@ function actualizarGastoReferencial() {
   gasto.textContent = Math.round(consumoDiario).toLocaleString('es-PE') + ' L/día';
 }
 
+actualizarVistaTanque();
 </script>
 </body></html>

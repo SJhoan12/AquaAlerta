@@ -7,11 +7,14 @@ import com.aquaalerta.aquaalerta.repository.TanqueRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class TanqueService {
+
+    private static final ZoneId ZONA_LIMA = ZoneId.of("America/Lima");
 
     private final TanqueRepository tanqueRepository;
     private final LecturaNivelRepository lecturaNivelRepository;
@@ -41,6 +44,7 @@ public class TanqueService {
                     .orElseThrow(() -> new IllegalArgumentException("No se encontró el tanque que intentas editar."));
             tanque.setUsuarioId(anterior.getUsuarioId());
             tanque.setModoVigilancia(anterior.isModoVigilancia());
+            tanque.setModoVigilanciaActivadoDesde(anterior.getModoVigilanciaActivadoDesde());
             if (Double.compare(anterior.getAlturaMaxCm(), tanque.getAlturaMaxCm()) == 0) {
                 tanque.setDistanciaLlenoCm(anterior.getDistanciaLlenoCm());
                 tanque.setReferenciaLlenoActualizada(anterior.getReferenciaLlenoActualizada());
@@ -72,7 +76,10 @@ public class TanqueService {
     public Tanque alternarModoVigilancia(String tanqueId) {
         Tanque tanque = tanqueRepository.findById(tanqueId)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró el tanque seleccionado."));
-        tanque.setModoVigilancia(!tanque.isModoVigilancia());
+        boolean activar = !tanque.isModoVigilancia();
+        tanque.setModoVigilancia(activar);
+        tanque.setModoVigilanciaActivadoDesde(
+                activar ? LocalDateTime.now(ZONA_LIMA) : null);
         return tanqueRepository.save(tanque);
     }
 

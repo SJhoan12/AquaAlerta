@@ -89,7 +89,7 @@ class DeteccionAnomaliasServiceTests {
     }
 
     @Test
-    void modoVigilanciaConfirmaCaidaLentaDeUnCentimetroEnTreintaMinutos() {
+    void modoVigilanciaConfirmaCaidaLentaDesdeMedioCentimetroEnTreintaMinutos() {
         TestContext context = new TestContext();
         LocalDateTime inicio = LocalDateTime.of(2026, 10, 26, 10, 0);
         PatronConsumo patron = new PatronConsumo();
@@ -98,8 +98,8 @@ class DeteccionAnomaliasServiceTests {
                 .thenReturn(Optional.of(patron));
         when(context.alertaRepository.findByTanqueId("tanque-01")).thenReturn(List.of());
 
-        List<LecturaNivel> primeraLista = lecturasDescendentes(inicio, 61, 100.0, 0.03);
-        List<LecturaNivel> segundaLista = lecturasDescendentes(inicio, 62, 100.0, 0.03);
+        List<LecturaNivel> primeraLista = lecturasDescendentes(inicio, 61, 100.0, 0.01);
+        List<LecturaNivel> segundaLista = lecturasDescendentes(inicio, 62, 100.0, 0.01);
         when(context.lecturaRepository.findByTanqueIdOrderByTimestampDesc("tanque-01"))
                 .thenReturn(primeraLista, segundaLista);
 
@@ -114,12 +114,13 @@ class DeteccionAnomaliasServiceTests {
                 "ANOMALIA_CONSUMO".equals(alerta.getTipo())
                         && "MODO_VIGILANCIA_LENTO".equals(alerta.getReglaId())
                         && "cm".equals(alerta.getUnidadMedida())
+                        && alerta.getUmbralAplicadoPct() == 0.5
                         && alerta.getDescripcion().contains(
                                 "Consumo detectado en Modo Vigilancia (Casa Vacía)")));
     }
 
     @Test
-    void modoVigilanciaDetectaLaCaidaRapidaDeUnCentimetroYMedioEnDosMinutos() {
+    void modoVigilanciaDetectaUnaCaidaRapidaDeMedioCentimetroEnDosMinutos() {
         TestContext context = new TestContext();
         LocalDateTime inicio = LocalDateTime.of(2026, 10, 26, 10, 0);
         PatronConsumo patron = new PatronConsumo();
@@ -128,8 +129,8 @@ class DeteccionAnomaliasServiceTests {
                 .thenReturn(Optional.of(patron));
         when(context.alertaRepository.findByTanqueId("tanque-01")).thenReturn(List.of());
 
-        List<LecturaNivel> primeraLista = lecturasDescendentes(inicio, 5, 100.0, 0.4);
-        List<LecturaNivel> segundaLista = lecturasDescendentes(inicio, 6, 100.0, 0.4);
+        List<LecturaNivel> primeraLista = lecturasDescendentes(inicio, 5, 100.0, 0.125);
+        List<LecturaNivel> segundaLista = lecturasDescendentes(inicio, 6, 100.0, 0.125);
         when(context.lecturaRepository.findByTanqueIdOrderByTimestampDesc("tanque-01"))
                 .thenReturn(primeraLista, segundaLista);
 
@@ -143,6 +144,85 @@ class DeteccionAnomaliasServiceTests {
         verify(context.alertaRepository).save(argThat((Alerta alerta) ->
                 "MODO_VIGILANCIA_RAPIDO".equals(alerta.getReglaId())
                         && alerta.getDescripcion().contains("2 minutos")
+                        && alerta.getUmbralAplicadoPct() == 0.5
+                        && "cm".equals(alerta.getUnidadMedida())));
+    }
+
+    @Test
+    void modoVigilanciaToleraRuidoDeTresDecimasDeCentimetro() {
+        TestContext context = new TestContext();
+        LocalDateTime inicio = LocalDateTime.of(2026, 10, 26, 10, 0);
+        PatronConsumo patron = new PatronConsumo();
+        when(context.patronRepository.findByTanqueIdAndDiaSemanaAndFranja(
+                "tanque-01", "MODO_VIGILANCIA", "MODO_VIGILANCIA"))
+                .thenReturn(Optional.of(patron));
+        List<LecturaNivel> primeraLista = lecturasDescendentes(inicio, 5, 100.0, 0.075);
+        List<LecturaNivel> segundaLista = lecturasDescendentes(inicio, 6, 100.0, 0.075);
+        when(context.lecturaRepository.findByTanqueIdOrderByTimestampDesc("tanque-01"))
+                .thenReturn(primeraLista, segundaLista);
+
+        Tanque tanque = tanque();
+        tanque.setModoVigilancia(true);
+        context.service.evaluar(tanque, ultimaLectura(primeraLista));
+        context.service.evaluar(tanque, ultimaLectura(segundaLista));
+
+        verify(context.alertaRepository, never()).save(any());
+        assertEquals(0, patron.getEvaluacionesAnomalasConsecutivas());
+    }
+
+    @Test
+    void modoVigilanciaIgnoraCaidasAnterioresALaActivacion() {
+        TestContext context = new TestContext();
+        LocalDateTime activacion = LocalDateTime.of(2026, 10, 26, 10, 10);
+        PatronConsumo patron = new PatronConsumo();
+        when(context.patronRepository.findByTanqueIdAndDiaSemanaAndFranja(
+                "tanque-01", "MODO_VIGILANCIA", "MODO_VIGILANCIA"))
+                .thenReturn(Optional.of(patron));
+        when(context.alertaRepository.findByTanqueId("tanque-01")).thenReturn(List.of());
+
+        LecturaNivel antesDeLaCaida = lectura(
+                "antes-caida", 600.0 * 100.0 / 103.0, 100.0, activacion.minusMinutes(10));
+        LecturaNivel despuesDeLaCaida = lectura(
+                "despues-caida", 600.0 * 90.0 / 103.0, 90.0, activacion.minusMinutes(9));
+        LecturaNivel alActivar = lectura(
+                "activacion", 600.0 * 90.0 / 103.0, 90.0, activacion);
+        LecturaNivel estable = lectura(
+                "estable", 600.0 * 90.0 / 103.0, 90.0, activacion.plusSeconds(30));
+        List<LecturaNivel> lecturasEstables = List.of(
+                antesDeLaCaida, despuesDeLaCaida, alActivar, estable);
+
+        LecturaNivel caidaDespuesDeUnMinuto = lectura(
+                "caida-1m", 600.0 * 89.75 / 103.0, 89.75, activacion.plusMinutes(1));
+        LecturaNivel caidaDespuesDeDosMinutos = lectura(
+                "caida-2m", 600.0 * 89.5 / 103.0, 89.5, activacion.plusMinutes(2));
+        List<LecturaNivel> primeraCaidaPosterior = List.of(
+                antesDeLaCaida, despuesDeLaCaida, alActivar, estable,
+                caidaDespuesDeUnMinuto, caidaDespuesDeDosMinutos);
+        LecturaNivel caidaConfirmacion = lectura(
+                "caida-2m30s", 600.0 * 89.375 / 103.0, 89.375,
+                activacion.plusSeconds(150));
+        List<LecturaNivel> segundaCaidaPosterior = List.of(
+                antesDeLaCaida, despuesDeLaCaida, alActivar, estable,
+                caidaDespuesDeUnMinuto, caidaDespuesDeDosMinutos, caidaConfirmacion);
+        when(context.lecturaRepository.findByTanqueIdOrderByTimestampDesc("tanque-01"))
+                .thenReturn(lecturasEstables, primeraCaidaPosterior, segundaCaidaPosterior);
+
+        Tanque tanque = tanque();
+        tanque.setModoVigilancia(true);
+        tanque.setModoVigilanciaActivadoDesde(activacion);
+
+        context.service.evaluar(tanque, estable);
+        verify(context.alertaRepository, never()).save(any());
+        assertEquals(0, patron.getEvaluacionesAnomalasConsecutivas());
+
+        context.service.evaluar(tanque, caidaDespuesDeDosMinutos);
+        assertEquals(1, patron.getEvaluacionesAnomalasConsecutivas());
+        verify(context.alertaRepository, never()).save(any());
+
+        context.service.evaluar(tanque, caidaConfirmacion);
+        verify(context.alertaRepository).save(argThat((Alerta alerta) ->
+                "MODO_VIGILANCIA_RAPIDO".equals(alerta.getReglaId())
+                        && alerta.getDesviacionPorcentaje() >= 0.5
                         && "cm".equals(alerta.getUnidadMedida())));
     }
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Inicio - AquaAlerta</title>
-    <link rel="stylesheet" th:href="@{/style.css(v=9)}">
+    <link rel="stylesheet" th:href="@{/style.css(v=12)}">
     <link rel="stylesheet" th:href="@{/theme.css(v=1)}">
     <script th:src="@{/theme.js(v=1)}"></script>
 </head>
@@ -41,7 +41,7 @@
 <div class="vigilance-quick-action">
 <div class="vigilance-quick-copy">
 <h3>Modo Vigilancia (Casa Vacía)</h3>
-<span class="hint">Actívalo al salir, te avisará si detecta una caída de agua cuando no haya nadie en casa.</span>
+<span class="hint">Actívalo al salir: te avisará si baja desde 0.5 cm (~3 L) de agua cuando no haya nadie en casa.</span>
 </div>
 <form th:action="@{'/tanques/' + ${sel.tanqueId} + '/modo-vigilancia/toggle'}" method="post">
 <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
@@ -61,10 +61,34 @@
 <span class="sensor-sync" th:if="${ultimaSincronizacion != null}" th:text="'Última sincronización: ' + ${#temporals.format(ultimaSincronizacion, 'dd/MM/yyyy HH:mm')}">Última sincronización</span>
 <span class="sensor-sync" th:if="${ultimaSincronizacion == null}">Última sincronización: no disponible</span>
 </div>
+<div class="dashboard-level-visual">
+<div class="dashboard-level-summary">
 <span class="hint">Nivel estimado</span>
 <div class="level-big"><span th:text="${#numbers.formatDecimal(sel.nivelCm, 1, 1)}">0,0</span><small> cm</small></div>
 <div class="level-liters">≈ <span th:text="${#numbers.formatDecimal(sel.volumenLitros, 1, 1)}">0,0</span> litros disponibles</div>
 <div class="level-cap">Capacidad total: <span th:text="${#numbers.formatInteger(sel.volumenMax, 1, 'POINT')}">0</span> L</div>
+</div>
+<svg class="elevated-tank elevated-tank-dashboard" viewBox="0 0 175 185" role="img" aria-label="Ilustración del nivel actual del tanque">
+<defs>
+<linearGradient id="dashboardWaterGradient" x1="0" x2="1" y1="0" y2="0"><stop offset="0" th:attr="stop-color=${sel.estado == 'NORMAL' ? '#2563eb' : (sel.estado == 'BAJO' ? '#ca8a04' : '#dc2626')}"></stop><stop offset=".5" th:attr="stop-color=${sel.estado == 'NORMAL' ? '#3b82f6' : (sel.estado == 'BAJO' ? '#eab308' : '#ef4444')}"></stop><stop offset="1" th:attr="stop-color=${sel.estado == 'NORMAL' ? '#1d4ed8' : (sel.estado == 'BAJO' ? '#a16207' : '#b91c1c')}"></stop></linearGradient>
+<clipPath id="dashboardTankClip"><path d="M31 51 Q31 45 42 42 L54 32 H96 L108 42 Q119 45 119 51 V143 Q119 151 111 155 H39 Q31 151 31 143 Z"></path></clipPath>
+</defs>
+<g id="dashboardTankWater" class="dashboard-tank-water" th:classappend="${sel.estado == 'NORMAL' ? ' dashboard-water-normal' : (sel.estado == 'BAJO' ? ' dashboard-water-low' : ' dashboard-water-anomaly')}" th:attr="data-percentage=${sel.porcentaje}, data-level-cm=${sel.nivelCm}, data-volume-liters=${sel.volumenLitros}">
+<rect id="dashboardTankWaterFill" x="31" y="155" width="88" height="0" fill="url(#dashboardWaterGradient)" clip-path="url(#dashboardTankClip)"></rect>
+<path id="dashboardTankWave" d="M31 155 Q53 152 75 155 Q97 158 119 155 V155 H31 Z" fill="url(#dashboardWaterGradient)" clip-path="url(#dashboardTankClip)"></path>
+</g>
+<path class="tank-body" d="M31 51 Q31 45 42 42 L54 32 H96 L108 42 Q119 45 119 51 V143 Q119 151 111 155 H39 Q31 151 31 143 Z"></path>
+<path class="tank-rib" d="M32 73 Q75 77 118 73 M32 96 Q75 100 118 96 M32 119 Q75 123 118 119"></path>
+<path class="tank-side-shadow" d="M108 45 Q118 49 118 57 V143 Q118 150 110 154"></path>
+<text id="dashboardTankPercent" class="tank-water-label" x="75" y="105">0%</text>
+<rect class="tank-neck" x="54" y="23" width="42" height="11" rx="2"></rect>
+<path class="tank-neck-rib" d="M56 26 H94 M56 30 H94"></path>
+<rect class="tank-cap" x="50" y="15" width="50" height="9" rx="2"></rect>
+<path class="tank-cap-detail" d="M54 17 H96 M57 20 H93 M60 14 V16 M90 14 V16"></path>
+<path class="tank-ruler" d="M127 50 V155 M127 51 H133 M127 102 H132 M127 154 H133"></path>
+<text class="tank-scale" x="140" y="55" font-size="14" font-weight="700" text-anchor="start">100%</text><text class="tank-scale" x="140" y="107" font-size="14" font-weight="700" text-anchor="start">50%</text><text class="tank-scale" x="140" y="159" font-size="14" font-weight="700" text-anchor="start">0%</text>
+</svg>
+</div>
 <div class="badge-row">
 <span class="badge badge-green" th:if="${sel.estado == 'NORMAL'}">Normal</span>
 <span class="badge badge-yellow" th:if="${sel.estado == 'BAJO'}">Nivel bajo</span>
@@ -128,6 +152,21 @@
 </div>
 <script th:if="${sel != null}">
 (function () {
+var water = document.getElementById('dashboardTankWater');
+if (water) {
+var percentage = parseFloat(water.getAttribute('data-percentage')) || 0;
+percentage = Math.min(100, Math.max(0, percentage));
+var waterBottom = 155;
+var waterTop = waterBottom - 104 * percentage / 100;
+var waterRect = document.getElementById('dashboardTankWaterFill');
+var wave = document.getElementById('dashboardTankWave');
+var percentageLabel = document.getElementById('dashboardTankPercent');
+waterRect.setAttribute('y', String(waterTop));
+waterRect.setAttribute('height', String(waterBottom - waterTop));
+wave.setAttribute('d', 'M35 ' + waterTop + ' Q52 ' + (waterTop - 3) + ' 70 ' + waterTop
+  + ' Q88 ' + (waterTop + 3) + ' 105 ' + waterTop + ' V' + waterBottom + ' H35 Z');
+percentageLabel.textContent = Math.round(percentage) + '%';
+}
 var holder = document.getElementById('chartData');
 var c = document.getElementById('ch');
 if (!holder || !c) return;
